@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.lpgamers4_sudo.twa",
+        "sha256_cert_fingerprints": ["41:DD:B3:DC:95:92:81:4A:2F:EE:D7:F1:91:FA:E2:3B:68:3C:71:F7:CE:ED:A1:29:8F:55:DC:D6:B1:4E:5E:AA"]
+      }
+    }]
