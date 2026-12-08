@@ -1,5 +1,5 @@
-const CACHE_NAME = "autohub-shell-v5-5";
-const APP_FILES = ["./", "./index.html", "./manifest.webmanifest", "./autohub-icon.svg"];
+const CACHE_NAME = "autohub-shell-v5-6";
+const APP_FILES = ["./", "./index.html", "./manifest.webmanifest", "./autohub-icon.svg", "./autohub-icon-192.png", "./autohub-icon-512.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).catch(() => undefined).then(() => self.skipWaiting()));
@@ -26,8 +26,8 @@ self.addEventListener("push", event => {
   try { data = event.data ? event.data.json() : {}; } catch (_) { data = { body: event.data ? event.data.text() : "AutoHub atgādinājums" }; }
   event.waitUntil(self.registration.showNotification(data.title || "AutoHub atgādinājums", {
     body: data.body || "Atver AutoHub, lai apskatītu atgādinājumu.",
-    icon: "./autohub-icon.svg",
-    badge: "./autohub-icon.svg",
+    icon: "./autohub-icon.svg", "./autohub-icon-192.png", "./autohub-icon-512.png",
+    badge: "./autohub-icon.svg", "./autohub-icon-192.png", "./autohub-icon-512.png",
     tag: data.tag || "autohub-push",
     renotify: false,
     data: { url: data.url || "./index.html" }
