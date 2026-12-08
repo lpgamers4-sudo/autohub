@@ -1,0 +1,18 @@
+{
+  "name": "AutoHub — Tavs auto vienuviet",
+  "short_name": "AutoHub",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101714",
+  "theme_color": "#102a24",
+  "description": "Automašīnu apkopes, degvielas, mazgāšanas un termiņu uzskaite",
+  "icons": [
+    {
+      "src": "./autohub-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
