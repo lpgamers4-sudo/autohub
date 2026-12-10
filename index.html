@@ -6,7 +6,7 @@
   <link rel="icon" href="./autohub-icon.svg" type="image/svg+xml">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#102a24">
-  <title>AutoHub 5.4 — Apkopes un izmaksu pārvaldība</title>
+  <title>AutoHub 5.6 — Auto uzskaite</title>
   <style>
     :root {
       color-scheme: light;
@@ -283,6 +283,8 @@
     .setting-row.notification-row { align-items:flex-start; flex-wrap:wrap; }
     .notification-row .btn { flex:0 0 auto; }
     .notification-status { margin-top:8px; }
+    .notification-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .notification-actions .btn { flex:1 1 145px; }
     .history-table-actions { width:92px; }
 
     .records { display: grid; gap: 8px; }
@@ -635,7 +637,7 @@
           </div>
           <div class="dashboard-stat-grid">
             <div class="metric"><div class="metric-label">Degviela</div><div class="metric-value" id="dashFuel">0,00 €</div><div class="metric-sub">Šomēnes</div></div>
-            <div class="metric"><div class="metric-label">Apkope / remonti</div><div class="metric-value" id="dashMaintenance">0,00 €</div><div class="metric-sub">Šomēnes</div></div>
+            <div class="metric"><div class="metric-label">Remonti</div><div class="metric-value" id="dashMaintenance">0,00 €</div><div class="metric-sub">Šomēnes</div></div>
             <div class="metric"><div class="metric-label">Mazgāšana</div><div class="metric-value" id="dashWash">0,00 €</div><div class="metric-sub">Šomēnes</div></div>
             <div class="metric"><div class="metric-label">Kopā izdevumi</div><div class="metric-value" id="dashTotal">0,00 €</div><div class="metric-sub">Šomēnes</div></div>
           </div>
@@ -883,12 +885,15 @@
                   <div class="setting-control"><select id="reminderSetting"><option value="3">3 dienas</option><option value="7">7 dienas</option><option value="14">14 dienas</option><option value="30">30 dienas</option></select></div>
                 </div>
                 <div class="setting-row">
-                  <div class="setting-copy"><div class="setting-name">Vibrācija brīdinājumam</div><div class="setting-desc">Ja ierīce atbalsta vibrāciju, tā var īsi novibrēt, atverot lietotni ar steidzamu termiņu.</div></div>
-                  <label class="switch" aria-label="Vibrācija brīdinājumam"><input id="vibrationSetting" type="checkbox"><span class="switch-track"></span></label>
+                  <div class="setting-copy"><div class="setting-name">Vibrācija paziņojumos</div><div class="setting-desc">Paziņojumam tiek pievienots vibrācijas raksts, ja tas ir ieslēgts un telefonu/pārlūku iestatījumi to atļauj.</div></div>
+                  <label class="switch" aria-label="Vibrācija paziņojumos"><input id="vibrationSetting" type="checkbox"><span class="switch-track"></span></label>
                 </div>
                 <div class="setting-row notification-row">
-                  <div class="setting-copy"><div class="setting-name">Paziņojumi telefonā</div><div class="setting-desc">Ieslēdz sistēmas paziņojumus par pienākušu apkopi, OCTA un tehnisko apskati. Katram atgādinājumam vari ieslēgt vai izslēgt zvaniņu sākuma ekrānā. Paziņojumi, kamēr lietotne ir aizvērta, prasa atsevišķu Web Push servera pieslēgumu.</div></div>
-                  <button class="btn btn-soft btn-small" type="button" id="deviceNotificationBtn" data-action="enable-notifications">🔔 Atļaut paziņojumus</button>
+                  <div class="setting-copy"><div class="setting-name">Paziņojumi telefonā</div><div class="setting-desc">Paziņojumi par TA, OCTA un apkopēm izmanto telefona noklusēto paziņojumu skaņu. Remontiem atgādinājumi netiek veidoti. AutoHub pārbauda termiņus, kamēr lietotne darbojas; paziņojumiem pilnībā aizvērtā lietotnē vajadzīgs atsevišķs Web Push serveris.</div></div>
+                  <div class="notification-actions">
+                    <button class="btn btn-soft btn-small" type="button" id="deviceNotificationBtn" data-action="enable-notifications">🔔 Atļaut paziņojumus</button>
+                    <button class="btn btn-soft btn-small" type="button" id="testNotificationBtn" data-action="test-notification" disabled>🔊 Pārbaudīt skaņu / vibrāciju</button>
+                  </div>
                 </div>
                 <div class="card-hint notification-status" id="deviceNotificationStatus" aria-live="polite">Paziņojumiem nepieciešama pārlūka atļauja.</div>
               </div>
@@ -1385,9 +1390,25 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    function enforceFuelDateLimit(announce = false) {
+      const input = document.getElementById("fuelDate");
+      if (!input) return true;
+      const today = todayISO();
+      input.max = today;
+      if (input.value && input.value > today) {
+        input.value = today;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        if (announce) showToast("Uzpildes datumam vari izvēlēties tikai šodienu vai iepriekšēju datumu.");
+        return false;
+      }
+      return true;
+    }
+
     function enhanceDateInputs() {
       document.querySelectorAll('input[type="date"]').forEach(input => {
-        if (input.id === "fuelDate") input.max = todayISO();
+        if (input.id === "fuelDate") {
+          enforceFuelDateLimit(false);
+        }
         if (input.dataset.dateEnhanced === "true") return;
         input.lang = "lv";
         const wrapper = document.createElement("div");
@@ -1401,6 +1422,10 @@
         input.classList.add("native-date-input");
         input.dataset.dateEnhanced = "true";
         input.setAttribute("aria-label", input.getAttribute("aria-label") || "Izvēlies datumu");
+        if (input.id === "fuelDate") {
+          input.addEventListener("input", () => enforceFuelDateLimit(false));
+          input.addEventListener("change", () => enforceFuelDateLimit(true));
+        }
         const update = () => {
           display.textContent = input.value ? formatDate(input.value) : "dd.mm.gggg";
           wrapper.dataset.empty = input.value ? "false" : "true";
@@ -1421,6 +1446,7 @@
       if (!input) return;
       if (id === "fuelDate") input.max = todayISO();
       input.value = id === "fuelDate" && value && value > todayISO() ? todayISO() : (value || "");
+      if (id === "fuelDate") enforceFuelDateLimit(false);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }
 
@@ -1444,6 +1470,10 @@
     function reminderIsEnabled(key) {
       if (key.startsWith("service:")) {
         const task = decodeURIComponent(key.slice(8));
+        const hasMaintenanceRecord = carDb.maintenance.some(record =>
+          record.type === "Apkope" && String(record.title || "Apkope") === task
+        );
+        if (!hasMaintenanceRecord) return false;
         return carDb.reminderPrefs.maintenance[task] !== false;
       }
       return carDb.reminderPrefs[key] !== false;
@@ -1550,17 +1580,43 @@
       return items;
     }
 
+    async function getReadyNotificationRegistration() {
+      if (!("serviceWorker" in navigator) || !window.isSecureContext) {
+        throw new Error("Šajā ierīcē nav pieejams Service Worker.");
+      }
+      await navigator.serviceWorker.register("./service-worker.js");
+      return await navigator.serviceWorker.ready;
+    }
+
+    function makeNotificationOptions(item) {
+      const iconUrl = new URL("./autohub-icon-192.png", location.href).href;
+      const options = {
+        body: item.body,
+        icon: iconUrl,
+        badge: iconUrl,
+        tag: `autohub-${carDb.id}-${item.fingerprint}`,
+        renotify: true,
+        silent: false,
+        timestamp: Date.now(),
+        data: { url: location.href }
+      };
+      // Android/Chrome izmanto telefona noklusēto paziņojumu skaņu;
+      // vibrācijas raksts tiek nodots tikai tad, ja AutoHub vibrācija ir ieslēgta.
+      if (appDb.settings.vibration) options.vibrate = [240, 110, 240, 110, 380];
+      return options;
+    }
+
     async function showDeviceNotification(item) {
-      const options = { body: item.body, tag: `autohub-${carDb.id}-${item.fingerprint}`, renotify: false };
+      const options = makeNotificationOptions(item);
       try {
-        if ("serviceWorker" in navigator) {
-          const registration = await navigator.serviceWorker.getRegistration();
+        if ("serviceWorker" in navigator && window.isSecureContext) {
+          const registration = await getReadyNotificationRegistration();
           if (registration && registration.showNotification) {
             await registration.showNotification(item.title, options);
             return true;
           }
         }
-        // Notification() is a desktop fallback only; on most mobile browsers it throws.
+        // Notification() ir tikai rezerves variants datoru pārlūkiem.
         if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
           new Notification(item.title, options);
           return true;
@@ -1569,6 +1625,26 @@
         console.warn("Sistēmas paziņojumu neizdevās parādīt:", error);
       }
       return false;
+    }
+
+    async function sendTestDeviceNotification() {
+      if (!("Notification" in window) || Notification.permission !== "granted" || !appDb.settings.notificationsEnabled) {
+        return showToast("Vispirms atļauj paziņojumus telefonā.");
+      }
+      try {
+        const shown = await showDeviceNotification({
+          title: "AutoHub · Pārbaudes paziņojums",
+          body: appDb.settings.vibration
+            ? "Ja Android atļauj, šim paziņojumam jāatskan telefona noklusētajai skaņai un jābūt vibrācijai."
+            : "Šis ir AutoHub paziņojuma skaņas tests. Vibrācija pašlaik ir izslēgta.",
+          fingerprint: `test-${Date.now()}`
+        });
+        if (shown) showToast("Pārbaudes paziņojums nosūtīts. Skaņu un vibrāciju kontrolē arī telefona iestatījumi.");
+        else showToast("Paziņojumu neizdevās parādīt. Pārbaudi Android paziņojumu atļaujas.");
+      } catch (error) {
+        console.warn("Testa paziņojums neizdevās:", error);
+        showToast("Neizdevās nosūtīt pārbaudes paziņojumu.");
+      }
     }
 
     async function checkAndSendNotifications() {
@@ -1598,6 +1674,10 @@
       if (!key) return;
       if (key.startsWith("service:")) {
         const task = decodeURIComponent(key.slice(8));
+        const hasMaintenanceRecord = carDb.maintenance.some(record =>
+          record.type === "Apkope" && String(record.title || "Apkope") === task
+        );
+        if (!hasMaintenanceRecord) return showToast("Paziņojumus var ieslēgt apkopēm, nevis remontiem.");
         carDb.reminderPrefs.maintenance[task] = !reminderIsEnabled(key);
       } else {
         carDb.reminderPrefs[key] = !reminderIsEnabled(key);
@@ -1608,8 +1688,10 @@
     function renderNotificationSettings() {
       const status = document.getElementById("deviceNotificationStatus");
       const button = document.getElementById("deviceNotificationBtn");
+      const testButton = document.getElementById("testNotificationBtn");
       if (!status || !button) return;
       const supported = "Notification" in window;
+      if (testButton) testButton.disabled = true;
       if (!supported) {
         status.textContent = "Šis pārlūks neatbalsta sistēmas paziņojumus. Atgādinājumi joprojām būs redzami AutoHub sākuma ekrānā.";
         button.textContent = "Paziņojumi nav atbalstīti";
@@ -1617,40 +1699,48 @@
         return;
       }
       if (location.protocol === "file:") {
-        status.textContent = "AutoHub pašlaik atvērts kā lokāls HTML fails. Atgādinājumi lietotnē darbojas, bet telefona sistēmas paziņojumiem vajadzīga HTTPS/PWA versija no pievienotās PWA pakotnes.";
-        button.textContent = "HTTPS / PWA vajadzīga";
+        status.textContent = "Lai ieslēgtu telefona paziņojumus, atver AutoHub no tā publicētās interneta adreses.";
+        button.textContent = "🔔 Atļaut paziņojumus";
+        button.disabled = true;
+        return;
+      }
+      if (!window.isSecureContext) {
+        status.textContent = "Atver AutoHub no drošās publicētās adreses, lai atļautu paziņojumus.";
+        button.textContent = "🔔 Atļaut paziņojumus";
         button.disabled = true;
         return;
       }
       button.disabled = false;
-      if (!window.isSecureContext) {
-        status.textContent = "Lai telefons varētu rādīt sistēmas paziņojumus, AutoHub jāatver drošā HTTPS adresē (vai kā instalēta PWA). Vietējā HTML failā pārlūks šo iespēju var bloķēt.";
-        button.textContent = "🔔 Atļaut paziņojumus";
-        return;
-      }
       if (Notification.permission === "granted" && appDb.settings.notificationsEnabled) {
-        status.textContent = "Paziņojumi atļauti. Zvaniņa pogas sākuma ekrānā kontrolē TA, OCTA un katras apkopes paziņojumus. Lietotnei jābūt atvērtai; paziņojumiem pilnībā aizvērtā lietotnē vajadzīgs Web Push serveris.";
+        status.textContent = "Paziņojumi ieslēgti. Skaņa izmanto telefona noklusēto paziņojumu skaņu; vibrācija seko AutoHub un Android iestatījumiem. AutoHub pārbauda termiņus, kamēr lietotne darbojas.";
         button.textContent = "🔔 Paziņojumi ieslēgti";
+        if (testButton) testButton.disabled = false;
       } else if (Notification.permission === "denied") {
-        status.textContent = "Paziņojumi ir bloķēti pārlūka iestatījumos. Atļauju var atjaunot vietnes iestatījumos.";
+        status.textContent = "Paziņojumi ir bloķēti pārlūka vai Android iestatījumos. Atļauju atjauno vietnes paziņojumu iestatījumos telefonā.";
         button.textContent = "Paziņojumi bloķēti";
+        button.disabled = true;
       } else {
-        status.textContent = "Nospied pogu un atļauj AutoHub sūtīt paziņojumus. Mobilajām ierīcēm nepieciešama instalēta PWA un Service Worker.";
+        status.textContent = "Nospied pogu un atļauj AutoHub sūtīt sistēmas paziņojumus.";
         button.textContent = "🔔 Atļaut paziņojumus";
       }
     }
 
     async function enableDeviceNotifications() {
       if (!("Notification" in window)) return showToast("Šis pārlūks neatbalsta sistēmas paziņojumus.");
-      if (!window.isSecureContext) return showToast("Paziņojumiem vajadzīga HTTPS adrese. Atver AutoHub drošā vietnes adresē.");
+      if (!window.isSecureContext) return showToast("Atver AutoHub no publicētās drošās adreses.");
       try {
         const permission = await Notification.requestPermission();
         appDb.settings.notificationsEnabled = permission === "granted";
         if (permission === "granted") {
-          showToast("Paziņojumi atļauti. Katram atgādinājumam vari ieslēgt zvaniņu.");
-          if ("serviceWorker" in navigator) {
-            try { await navigator.serviceWorker.register("./service-worker.js"); } catch (error) { console.warn("Service Worker reģistrācija nav pieejama:", error); }
+          try {
+            await getReadyNotificationRegistration();
+          } catch (error) {
+            appDb.settings.notificationsEnabled = false;
+            saveAndRender("Paziņojumu atļauja piešķirta, bet telefona paziņojumu servisu neizdevās palaist.");
+            console.warn("Service Worker reģistrācija nav pieejama:", error);
+            return;
           }
+          showToast("Paziņojumi atļauti. Skaņu nosaka telefona noklusētie paziņojumu iestatījumi; vibrāciju vari ieslēgt šeit.");
           saveAndRender();
         } else {
           saveAndRender(permission === "denied" ? "Paziņojumi bloķēti pārlūka iestatījumos." : "Paziņojumu atļauja netika piešķirta.");
@@ -1906,11 +1996,11 @@
       // Sākuma ekrānā rāda tikai aktīvā auto šī mēneša izdevumus.
       const fuel = sumRecords(currentMonthRecords(carDb.fuelRecords));
       const wash = sumRecords(currentMonthRecords(carDb.washRecords));
-      const maint = sumRecords(currentMonthRecords(carDb.maintenance));
+      const repairs = sumRecords(currentMonthRecords(carDb.maintenance.filter(record => record.type === "Remonts")));
       document.getElementById("dashFuel").textContent = formatMoney(fuel);
-      document.getElementById("dashMaintenance").textContent = formatMoney(maint);
+      document.getElementById("dashMaintenance").textContent = formatMoney(repairs);
       document.getElementById("dashWash").textContent = formatMoney(wash);
-      document.getElementById("dashTotal").textContent = formatMoney(fuel + maint + wash);
+      document.getElementById("dashTotal").textContent = formatMoney(fuel + repairs + wash);
     }
 
     function renderMaintenance() {
@@ -2079,6 +2169,22 @@
         html += modalField("cost", "Izmaksas (€)", numeric(record.cost).toFixed(2), "number", 'min="0" step="0.01" required');
       }
       fields.innerHTML = html;
+      if (collection === "fuelRecords") {
+        const fuelEditDate = document.getElementById("edit-date");
+        if (fuelEditDate) {
+          const clampEditedFuelDate = () => {
+            const today = todayISO();
+            fuelEditDate.max = today;
+            if (fuelEditDate.value && fuelEditDate.value > today) {
+              fuelEditDate.value = today;
+              showToast("Uzpildes datumam vari izvēlēties tikai šodienu vai iepriekšēju datumu.");
+            }
+          };
+          fuelEditDate.max = todayISO();
+          fuelEditDate.addEventListener("input", clampEditedFuelDate);
+          fuelEditDate.addEventListener("change", clampEditedFuelDate);
+        }
+      }
       document.getElementById("editRecordTitle").textContent = collection === "fuelRecords" ? "Labot uzpildi" : collection === "washRecords" ? "Labot mazgāšanu" : "Labot ierakstu";
       document.getElementById("editRecordModal").classList.remove("hidden");
       document.body.classList.add("modal-open");
@@ -2315,6 +2421,7 @@
         case "close-edit-archive": closeEditArchive(); break;
         case "toggle-reminder": toggleReminderPreference(actionButton.dataset.reminderKey); break;
         case "enable-notifications": enableDeviceNotifications(); break;
+        case "test-notification": sendTestDeviceNotification(); break;
         case "archive-fuel": archiveMonth("fuel"); break;
         case "archive-wash": archiveMonth("wash"); break;
         case "export": exportBackup(); break;
@@ -2421,6 +2528,7 @@
     // Degviela
     document.getElementById("fuelForm").addEventListener("submit", event => {
       event.preventDefault();
+      enforceFuelDateLimit(true);
       const date = document.getElementById("fuelDate").value;
       const price = parseFuelPrice(document.getElementById("fuelPrice").value);
       const liters = numeric(document.getElementById("fuelLiters").value);
